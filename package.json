@@ -1,0 +1,73 @@
+{
+  "name": "@exponentialcms/next",
+  "version": "0.1.0",
+  "description": "Next.js App Router integration for the Exponential CMS: a webhook route that revalidates by cache tags, cache tags for cached functions, and draft previews with preview tokens.",
+  "keywords": [
+    "exponential",
+    "exponential-cms",
+    "nextjs",
+    "next",
+    "revalidation",
+    "headless",
+    "typescript"
+  ],
+  "homepage": "https://github.com/se7enxweb/exponentialcms-next#readme",
+  "bugs": "https://github.com/se7enxweb/exponentialcms-next/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/se7enxweb/exponentialcms-next.git"
+  },
+  "license": "GPL-2.0-or-later",
+  "author": "Exponential Foundation and 7x <info@se7enx.com>",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/clean.mjs dist && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/cjs-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "pretest": "node scripts/clean.mjs build-test && tsc -p tsconfig.test.json",
+    "test": "node scripts/run-tests.mjs build-test/test",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@exponentialcms/client": "^0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#70b74c642523bfc4463fa90bef7ac9e36e1972be",
+    "@types/node": "^20.19.43",
+    "eslint": "^10.16.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

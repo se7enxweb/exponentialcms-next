@@ -1,0 +1,81 @@
+# @exponentialcms/next
+
+Next.js App Router integration for [Exponential](https://github.com/se7enxweb/exponential): pages that stay cached
+until the content they show changes, and draft previews for editors.
+
+> Status: 0.1.0, not published yet. Needs `@exponentialcms/client` (a peer dependency) and Next.js 14 or later.
+
+## Revalidate on content changes
+
+Every answer of Exponential's GraphQL API names the cache tags of what it shows. Tag your cached functions with them,
+and let Exponential's webhooks revalidate exactly those tags.
+
+```ts
+// lib/exponential.ts
+import { createClient } from '@exponentialcms/client';
+export const client = createClient({ url: process.env.EXPONENTIAL_URL!, siteaccess: 'site' });
+
+// a cached function (Next.js "use cache")
+import { cacheTag } from 'next/cache';
+import { tagsOf } from '@exponentialcms/next';
+
+export async function article(urlAlias: string) {
+  'use cache';
+  const result = await client.execute(ArticleQuery, { urlAlias });
+  cacheTag(...tagsOf(result));
+  return result.data;
+}
+```
+
+```ts
+// app/api/revalidate/route.ts
+import { revalidateTag } from 'next/cache';
+import { createRevalidateHandler } from '@exponentialcms/next';
+
+export const POST = createRevalidateHandler({ secret: process.env.EXPONENTIAL_WEBHOOK_SECRET!, revalidateTag });
+```
+
+On the site, add the webhook (it shows the signing secret once):
+
+```bash
+./console exp:graphql:webhooks --add=front --url=https://www.example.com/api/revalidate \
+    --events=publish,update,move,hide,reveal,trash,delete,clear --apply
+```
+
+The route checks the signature and the timestamp, drops a delivery it has seen (delivery is at least once), and
+revalidates `c<object>`, `l<node>`, `pl<parent>` of the event, or `ez-all` for `clear` (the site's caches were
+cleared as a whole). `onEvent` gets each event with its SDK name (`content.published`, `node.moved` ...).
+Several Exponential sites in one app: give each a `tagPrefix`, in `tagsOf()` and in the route.
+
+Without "use cache", `nextFetch({ tags: ['ez-all'], revalidate: 3600 })` as the client's `fetch` caches answers with
+tags known in advance: coarse, but every change revalidates them.
+
+## Draft previews
+
+```ts
+// app/api/preview/route.ts
+import { draftMode } from 'next/headers';
+import { createPreviewHandler } from '@exponentialcms/next';
+import { client } from '@/lib/exponential';
+
+export const GET = createPreviewHandler({ client, draftMode });
+```
+
+An editor opens `/api/preview?token=<token>&to=/news/item`. The token comes from `createPreviewToken`
+(`@exponentialcms/write`, or the mutation of the same name). The route checks it with the site, switches draft mode
+on, keeps the token in the `exp_preview` cookie (HttpOnly, ten minutes) and redirects to the path; only paths of
+this site are followed. A page reads the draft:
+
+```ts
+import { cookies, draftMode } from 'next/headers';
+import { previewToken } from '@exponentialcms/next';
+
+const token = (await draftMode()).isEnabled ? previewToken(await cookies()) : null;
+const data = token
+  ? await client.request('query ($token: String!) { preview(token: $token) { name } }', { token })
+  : await article(alias);
+```
+
+## License
+
+GNU General Public License v2.0 or (at your option) any later version. Copyright (C) Exponential Foundation and 7x.
