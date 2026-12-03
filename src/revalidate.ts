@@ -79,10 +79,22 @@ export function createRevalidator(options: RevalidateOptions): (request: Request
       return { status: 400, reason: 'no event (Payload=event is needed)' };
     }
     const delivery = request.headers.get('X-Exponential-Delivery');
+    if (delivery && remember > 0 && seen.has(delivery)) {
+      return { status: 200, duplicate: true };
+    }
+    const name = sdkEventName(event.event);
+    let ids = event.event === 'ping' ? [] : tagsForEvent(event);
+    // an event that names nothing (a package event without content) may concern anything
+    if (event.event !== 'ping' && ids.length === 0) {
+      ids = ['ez-all'];
+    }
+    const tags = ids.map((tag) => prefix + tag);
+    for (const tag of tags) {
+      await options.revalidateTag(tag);
+    }
+    await options.onEvent?.(event, { name, tags, delivery });
+    // remembered only once it was handled: a retry after a failure revalidates again
     if (delivery && remember > 0) {
-      if (seen.has(delivery)) {
-        return { status: 200, duplicate: true };
-      }
       seen.add(delivery);
       if (seen.size > remember) {
         const oldest = seen.values().next().value;
@@ -91,12 +103,6 @@ export function createRevalidator(options: RevalidateOptions): (request: Request
         }
       }
     }
-    const name = sdkEventName(event.event);
-    const tags = event.event === 'ping' ? [] : tagsForEvent(event).map((tag) => prefix + tag);
-    for (const tag of tags) {
-      await options.revalidateTag(tag);
-    }
-    await options.onEvent?.(event, { name, tags, delivery });
     return { status: 204, tags, name };
   };
 }

@@ -92,3 +92,43 @@ test('the preview route checks the token, switches draft mode on and redirects o
   assert.equal(previewToken({ get: () => ({ value: 'exp1.a.b' }) }), 'exp1.a.b');
   assert.equal(previewToken({ get: () => ({ value: 'x;y' }) }), null);
 });
+
+test('review fixes: no redirect to another host, draft mode only with a sendable answer, retries after a failure', async () => {
+  assert.equal(safeRedirectPath('/\t/evil.example.com'), '/');
+  assert.equal(safeRedirectPath('/\t\\evil.example.com'), '/');
+  assert.equal(safeRedirectPath('/news/€?a=b#c'), '/news/%E2%82%AC?a=b#c');
+  let enabled = 0;
+  const handler = createPreviewHandler({
+    client: { request: async <T>() => ({ preview: { id: 1 } }) as T },
+    draftMode: () => ({ enable: () => void enabled++ }),
+    secure: true,
+  });
+  const response = await handler(new Request('http://front.example.com/api/preview?token=exp1.a.b&to=/%E2%82%AC'));
+  assert.equal(response.headers.get('Location'), '/%E2%82%AC');
+  assert.match(response.headers.get('Set-Cookie') ?? '', /; Secure$/, 'secure: true behind a proxy that ends TLS');
+  assert.equal(enabled, 1);
+
+  let fail = true;
+  const revalidated: string[] = [];
+  const run = createRevalidator({
+    secret,
+    revalidateTag: (tag) => {
+      if (fail) throw new Error('cache down');
+      revalidated.push(tag);
+    },
+  });
+  await assert.rejects(run(await webhookRequest({ event: 'publish', objectId: 9 }, { delivery: 'r1' })), /cache down/);
+  fail = false;
+  assert.equal((await run(await webhookRequest({ event: 'publish', objectId: 9 }, { delivery: 'r1' }))).status, 204, 'the retry is not a duplicate');
+  assert.deepEqual(revalidated, ['c9']);
+  const none = await run(await webhookRequest({ event: 'shop.order.paid' }, { delivery: 'r2' }));
+  assert.deepEqual(none, { status: 204, tags: ['ez-all'], name: 'shop.order.paid' }, 'an event without ids revalidates everything');
+});
+
+test('nextFetch keeps the caller\'s next options and adds nothing without options', async () => {
+  let seen: (RequestInit & { next?: unknown }) | undefined;
+  const base = async (_url: string, init: RequestInit): Promise<Response> => ((seen = init), new Response('{}'));
+  assert.equal(nextFetch({ fetch: base }), base);
+  await nextFetch({ tags: ['ez-all'], fetch: base })('https://x', { next: { revalidate: 5 } } as RequestInit);
+  assert.deepEqual(seen?.next, { tags: ['ez-all'], revalidate: 5 });
+});

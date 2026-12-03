@@ -47,12 +47,18 @@ export interface NextFetchOptions {
  */
 export function nextFetch(options: NextFetchOptions = {}): FetchLike {
   const base = options.fetch ?? (globalThis.fetch as FetchLike);
-  const next: { tags?: string[]; revalidate?: number | false } = {};
+  const extra: { tags?: string[]; revalidate?: number | false } = {};
   if (options.tags) {
-    next.tags = options.tags.slice(0, MAX_TAGS);
+    extra.tags = options.tags.slice(0, MAX_TAGS);
   }
   if (options.revalidate !== undefined) {
-    next.revalidate = options.revalidate;
+    extra.revalidate = options.revalidate;
   }
-  return (input, init) => base(input, { ...init, next } as RequestInit);
+  if (Object.keys(extra).length === 0) {
+    return base;
+  }
+  return (input, init) => {
+    const given = (init as RequestInit & { next?: Record<string, unknown> }).next ?? {};
+    return base(input, { ...init, next: { ...extra, ...given } } as RequestInit);
+  };
 }

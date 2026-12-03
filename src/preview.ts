@@ -21,14 +21,31 @@ export interface PreviewOptions {
   maxAgeSeconds?: number;
   /** The cookie name (default exp_preview). */
   cookieName?: string;
+  /** The Secure flag of the cookie (default: when the request is https; set true behind a proxy that ends TLS). */
+  secure?: boolean;
 }
 
-/** A path on this site to go to: absolute paths only, never another host. */
+/**
+ * A path on this site to go to, percent-encoded: absolute paths only, never another host. Control characters and
+ * backslashes are refused (browsers drop the one and read the other as a slash, which turns /\t/evil.com into
+ * another host).
+ */
 export function safeRedirectPath(to: string | null): string {
-  if (!to || !to.startsWith('/') || to.startsWith('//') || to.startsWith('/\\') || /[\r\n]/.test(to)) {
+  // eslint-disable-next-line no-control-regex -- control characters are what is refused here
+  if (!to || !to.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(to)) {
     return '/';
   }
-  return to;
+  const base = 'https://same.invalid';
+  let url: URL;
+  try {
+    url = new URL(to, base);
+  } catch {
+    return '/';
+  }
+  if (url.origin !== base) {
+    return '/';
+  }
+  return url.pathname + url.search + url.hash;
 }
 
 export function createPreviewHandler(options: PreviewOptions): (request: Request) => Promise<Response> {
@@ -51,9 +68,9 @@ export function createPreviewHandler(options: PreviewOptions): (request: Request
     } catch {
       return new Response('the preview token is not valid or has expired', { status: 401 });
     }
-    (await options.draftMode()).enable();
-    const secure = url.protocol === 'https:' ? '; Secure' : '';
-    return new Response(null, {
+    const secure = (options.secure ?? url.protocol === 'https:') ? '; Secure' : '';
+    // the answer first: a header that cannot be sent must not leave draft mode on
+    const response = new Response(null, {
       status: 307,
       headers: {
         Location: safeRedirectPath(url.searchParams.get('to')),
@@ -61,6 +78,8 @@ export function createPreviewHandler(options: PreviewOptions): (request: Request
         'Cache-Control': 'no-store',
       },
     });
+    (await options.draftMode()).enable();
+    return response;
   };
 }
 
