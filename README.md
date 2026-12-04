@@ -78,6 +78,55 @@ const data = token
   : await article(alias);
 ```
 
+## Features
+
+- **On-demand revalidation by cache tags**: `createRevalidateHandler()` is the App Router route Exponential's
+  webhooks call. It verifies the signature (HMAC-SHA-256) and timestamp, drops repeated deliveries, and revalidates
+  exactly the tags of the event (`c<object>`, `l<node>`, `pl<parent>`; `ez-all` for a whole cache clear).
+- **Exact tags for cached functions**: `tagsOf(result)` turns an answer's cache tags into `cacheTag()` arguments,
+  capped at Next.js's 128 per entry.
+- **Coarse data-cache tagging**: `nextFetch()` puts `next: { tags, revalidate }` on every request of a client.
+- **Draft previews**: `createPreviewHandler()` checks a preview token with the site, switches draft mode on, keeps the
+  token in an HttpOnly cookie and redirects only to paths of this site; `previewToken()` reads it on a page.
+- **Several sites in one app** with tag prefixes; `onEvent` for logging and extra caches.
+- No dependency on `next`: the Next.js functions are passed in, so it works across Next.js versions and tests without
+  Next.js.
+
+## Compatibility
+
+| | Supported | Tested in CI |
+|---|---|---|
+| Node.js | 20, 22, 24 | yes |
+| Next.js App Router | 14 and later | no (a daily live job runs against a real site) |
+| `"use cache"` / `cacheTag()` | where your Next.js has them | no |
+| edge runtime route handlers | yes (Web APIs only) | no |
+| Pages Router API routes | no (they get Node `req`/`res`); see [the Pages Router](docs/rendering-ssr-ssg-edge.md#the-pages-router) | |
+| `@exponentialcms/client` | `^1.0.0` (peer) | yes |
+| Module formats | ESM and CommonJS, typed | yes |
+
+## Documentation
+
+Start at **[docs/README.md](docs/README.md)**: reading paths for beginners, Next.js developers, operations and
+maintainers.
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | install to cached pages, revalidation and previews |
+| [Installation](docs/installation.md), [Configuration](docs/configuration.md), [API reference](docs/api-reference.md) | setup and every option |
+| [Revalidation](docs/revalidation.md), [Previews](docs/previews.md), [Caching](docs/caching.md) | deep dives |
+| [SSR, SSG, ISR, edge, Pages Router](docs/rendering-ssr-ssg-edge.md) | rendering modes |
+| [Authentication](docs/authentication.md), [Errors](docs/errors-and-retries.md), [Security](docs/security.md), [Performance](docs/performance.md) | operations |
+| [Languages](docs/i18n.md), [Testing](docs/testing.md), [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) | more |
+| [Exponential background](docs/exponential-background.md), [Glossary](docs/glossary.md), [Upgrading](docs/upgrading.md), [Maintainers](docs/maintainers.md) | reference |
+| [Examples](examples/README.md) | 7 runnable programs |
+
+## Development
+
+```bash
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build && npm run docs:check && npm run examples
+```
+
 ## License
 
 GNU General Public License v2.0 or (at your option) any later version. Copyright (C) Exponential Foundation and 7x.

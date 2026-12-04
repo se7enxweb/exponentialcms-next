@@ -10,8 +10,30 @@
 
 import type { ExponentialClient } from '@exponentialcms/client';
 
+/**
+ * The default name of the cookie that keeps the preview token: `exp_preview`.
+ *
+ * @example
+ * ```ts
+ * import { cookies } from 'next/headers';
+ * import { PREVIEW_COOKIE } from '@exponentialcms/next';
+ *
+ * const raw = (await cookies()).get(PREVIEW_COOKIE)?.value;
+ * ```
+ */
 export const PREVIEW_COOKIE = 'exp_preview';
 
+/**
+ * Options of {@link createPreviewHandler}.
+ *
+ * @example
+ * ```ts
+ * import { draftMode } from 'next/headers';
+ * import type { PreviewOptions } from '@exponentialcms/next';
+ *
+ * const options: PreviewOptions = { client, draftMode, maxAgeSeconds: 600, cookieName: 'exp_preview', secure: true };
+ * ```
+ */
 export interface PreviewOptions {
   /** Checks the token: a client of the site (a preview needs no sign-in). */
   client: Pick<ExponentialClient, 'request'>;
@@ -26,9 +48,21 @@ export interface PreviewOptions {
 }
 
 /**
- * A path on this site to go to, percent-encoded: absolute paths only, never another host. Control characters and
- * backslashes are refused (browsers drop the one and read the other as a slash, which turns /\t/evil.com into
- * another host).
+ * A path on this site to redirect to: absolute paths only, never another host. Control characters and backslashes
+ * are refused, dot segments are resolved first (`/..//evil.com` is `//evil.com`, refused), and the result is the
+ * normalized, percent-encoded path with its query and fragment. Anything refused gives `/`.
+ *
+ * @param to - The requested target (`?to=` of the preview route), or null.
+ *
+ * @example
+ * ```ts
+ * import { safeRedirectPath } from '@exponentialcms/next';
+ *
+ * safeRedirectPath('/news/item?x=1');         // '/news/item?x=1'
+ * safeRedirectPath('https://evil.example');   // '/'
+ * safeRedirectPath('//evil.example');         // '/'
+ * safeRedirectPath(null);                     // '/'
+ * ```
  */
 export function safeRedirectPath(to: string | null): string {
   // eslint-disable-next-line no-control-regex -- control characters are what is refused here
@@ -50,6 +84,23 @@ export function safeRedirectPath(to: string | null): string {
   return out.startsWith('//') || out.startsWith('/\\') ? '/' : out;
 }
 
+/**
+ * The GET route handler of a draft preview (`/api/preview?token=<token>&to=/path`): checks the token with the site
+ * (`preview(token:)`), switches Next.js draft mode on, keeps the token in an `HttpOnly`, `SameSite=Lax` cookie and
+ * redirects (307) to `to` (only a path of this site). `400` without a well-formed token, `401` when the site refuses
+ * it or cannot be asked. The redirect carries `Cache-Control: no-store`.
+ *
+ * @param options - See {@link PreviewOptions}.
+ *
+ * @example
+ * ```ts
+ * // app/api/preview/route.ts
+ * import { draftMode } from 'next/headers';
+ * import { createPreviewHandler } from '@exponentialcms/next';
+ *
+ * export const GET = createPreviewHandler({ client, draftMode });
+ * ```
+ */
 export function createPreviewHandler(options: PreviewOptions): (request: Request) => Promise<Response> {
   const cookie = options.cookieName ?? PREVIEW_COOKIE;
   const maxAge = Math.max(1, options.maxAgeSeconds ?? 600);
@@ -85,7 +136,24 @@ export function createPreviewHandler(options: PreviewOptions): (request: Request
   };
 }
 
-/** The preview token of a request's cookies (next/headers cookies(), or any get(name)). */
+/**
+ * The preview token of a request's cookies (`cookies()` of `next/headers`, or anything with `get(name)`), or
+ * `null`. Only a well-formed token (letters, digits, `_`, `.`, `-`) is returned; the site still checks it.
+ *
+ * @param cookies - The request's cookies.
+ * @param cookieName - Default `exp_preview`.
+ *
+ * @example
+ * ```ts
+ * import { cookies, draftMode } from 'next/headers';
+ * import { previewToken } from '@exponentialcms/next';
+ *
+ * const token = (await draftMode()).isEnabled ? previewToken(await cookies()) : null;
+ * const page = token
+ *   ? await client.request('query Draft($token: String!) { preview(token: $token) { name } }', { token })
+ *   : await client.request(ArticleQuery, { urlAlias: alias });
+ * ```
+ */
 export function previewToken(cookies: { get(name: string): { value: string } | undefined }, cookieName = PREVIEW_COOKIE): string | null {
   const value = cookies.get(cookieName)?.value;
   return value && /^[\w.-]+$/.test(value) ? value : null;
