@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/next",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Next.js App Router integration for the Exponential CMS: a webhook route that revalidates by cache tags, cache tags for cached functions, and draft previews with preview tokens.",
   "keywords": [
     "exponential",
@@ -58,14 +58,14 @@
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "@exponentialcms/client": "^0.1.0"
+    "@exponentialcms/client": "^1.0.0"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#70b74c642523bfc4463fa90bef7ac9e36e1972be",
+    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#95b848d09f22537d5807a0f4d0eadeb5e4b1cb5c",
     "@types/node": "^20.19.43",
     "eslint": "^10.16.0",
     "typescript": "^5.9.3",

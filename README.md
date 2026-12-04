@@ -3,7 +3,7 @@
 Next.js App Router integration for [Exponential](https://github.com/se7enxweb/exponential): pages that stay cached
 until the content they show changes, and draft previews for editors.
 
-> Status: 0.1.0, not published yet. Needs `@exponentialcms/client` (a peer dependency) and Next.js 14 or later.
+> Status: 1.0.0, not published yet. Needs `@exponentialcms/client` (a peer dependency) and Next.js 14 or later.
 
 ## Revalidate on content changes
 

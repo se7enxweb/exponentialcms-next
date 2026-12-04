@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 1.0.0 (not released yet)
 
 - Added: `createRevalidateHandler()` and `createRevalidator()`: the webhook route that revalidates by cache tags.
 - Added: `tagsOf()` for `cacheTag()`, `nextFetch()` for the Next.js data cache.
