@@ -1,11 +1,13 @@
 # @exponentialcms/next
 
-[![CI](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml) [![Live integration](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml) [![License: GPL-2.0-or-later OR LGPL-2.1-or-later OR MIT](https://img.shields.io/badge/license-GPL--2.0--or--later%20OR%20LGPL--2.1--or--later%20OR%20MIT-blue)](LICENSE)
+[![CI](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml) [![Live integration](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml) [![License: GPL-2.0-or-later OR LGPL-2.1-or-later OR MIT](https://img.shields.io/badge/license-GPL--2.0--or--later%20OR%20LGPL--2.1--or--later%20OR%20MIT-blue)](LICENSE) ![npm: not published yet](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)
 
 Next.js App Router integration for [Exponential](https://github.com/se7enxweb/exponential): pages that stay cached
 until the content they show changes, and draft previews for editors.
 
 > Status: 1.0.0, not published yet. Needs `@exponentialcms/client` (a peer dependency) and Next.js 14 or later.
+
+> New here? The [5-minute Hello World](https://github.com/se7enxweb/create-exponentialcms/blob/main/docs/getting-started.md) runs Exponential 6 in a container and puts a typed query on a page.
 
 ## Revalidate on content changes
 
