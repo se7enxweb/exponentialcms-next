@@ -97,6 +97,9 @@ test('review fixes: no redirect to another host, draft mode only with a sendable
   assert.equal(safeRedirectPath('/\t/evil.example.com'), '/');
   assert.equal(safeRedirectPath('/\t\\evil.example.com'), '/');
   assert.equal(safeRedirectPath('/news/€?a=b#c'), '/news/%E2%82%AC?a=b#c');
+  for (const to of ['/..//evil.com', '/.//evil.com', '/a/..//evil.com', '/%2e%2e//evil.com']) {
+    assert.equal(safeRedirectPath(to), '/', `dot segments: ${to}`);
+  }
   let enabled = 0;
   const handler = createPreviewHandler({
     client: { request: async <T>() => ({ preview: { id: 1 } }) as T },

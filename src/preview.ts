@@ -45,7 +45,9 @@ export function safeRedirectPath(to: string | null): string {
   if (url.origin !== base) {
     return '/';
   }
-  return url.pathname + url.search + url.hash;
+  // dot segments collapse (/..//evil.com is //evil.com): a result that starts like another host is refused too
+  const out = url.pathname + url.search + url.hash;
+  return out.startsWith('//') || out.startsWith('/\\') ? '/' : out;
 }
 
 export function createPreviewHandler(options: PreviewOptions): (request: Request) => Promise<Response> {
