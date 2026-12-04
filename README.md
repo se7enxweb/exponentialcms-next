@@ -1,5 +1,7 @@
 # @exponentialcms/next
 
+[![CI](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/ci.yml) [![Live integration](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-next/actions/workflows/live.yml)
+
 Next.js App Router integration for [Exponential](https://github.com/se7enxweb/exponential): pages that stay cached
 until the content they show changes, and draft previews for editors.
 
