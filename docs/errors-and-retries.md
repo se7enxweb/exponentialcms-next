@@ -27,11 +27,12 @@ export async function POST(request: Request): Promise<Response> {
 | `401` | `missing` | no signature or timestamp header, or an empty secret | check the request reaches the route unchanged (a proxy may strip headers) |
 | `401` | `stale_timestamp` | the timestamp is not digits or more than `toleranceSeconds` away | sync the server clock (NTP) |
 | `401` | `bad_signature` | another secret, or the body changed on the way | compare `EXPONENTIAL_WEBHOOK_SECRET` with the site's; no proxy may rewrite the body |
-| `400` | `not JSON` | the body is not JSON | the URL reaches the wrong route |
+| `400` | `not JSON` | the body is not JSON, or not valid UTF-8 | the URL reaches the wrong route |
 | `400` | `no event (Payload=event is needed)` | the end point sends a persisted query's answer (`Payload=query`) | set `Payload=event` on the end point |
 | `405` | `POST only` | another method | export the handler as `POST` |
+| `413` | `the body is larger than <n> bytes` | a body over `maxBodyBytes` (1 MiB) | not a webhook of the site; raise `maxBodyBytes` only if a real event is that large |
 | 500 (Next.js) | | `revalidateTag` or `onEvent` threw | fix the cause; the site retries |
-| `TypeError` at start-up | | `secret` is empty | set the variable |
+| `TypeError` at start-up | | `secret` is empty, or `maxBodyBytes` is not a positive integer | set the variable; fix the option |
 
 **The site retries** every answer that is not 2xx (and timeouts): after 30 s, doubling up to an hour, 8 attempts,
 then the delivery is kept as failed (`./console exp:graphql:webhooks` lists them). A `401` is retried too, so a fixed

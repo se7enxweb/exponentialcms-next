@@ -17,7 +17,7 @@ const send = async (event: Parameters<typeof webhookRequest>[1], delivery: strin
 
 // a move revalidates the old and the new parent
 const moved = await send({ id: 'e1', event: 'move', time: '2026-10-30T10:00:00Z', objectId: 312, nodeIds: [868], oldParentNodeId: 556, newParentNodeId: 557 }, 'd1');
-assert.deepEqual(moved, { status: 204, name: 'node.moved', tags: ['blog:c312', 'blog:l868', 'blog:pl556', 'blog:l556', 'blog:pl557', 'blog:l557'] });
+assert.deepEqual(moved, { status: 204, name: 'node.moved', tags: ['blog:c312', 'blog:l868', 'blog:pl556', 'blog:l556', 'blog:p556', 'blog:pl557', 'blog:l557', 'blog:p557', 'blog:dq'] });
 
 // a whole cache clear revalidates ez-all
 assert.deepEqual((await send({ id: 'e2', event: 'clear', time: '2026-10-30T10:01:00Z' }, 'd2')), { status: 204, name: 'cache.cleared', tags: ['blog:ez-all'] });

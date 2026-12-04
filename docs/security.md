@@ -36,8 +36,8 @@ export const POST = createRevalidateHandler({ secret, revalidateTag });
   placeholder like `'set-me'` would accept requests signed with it.
 - **Behind a TLS-terminating proxy**, pass `secure: true` to `createPreviewHandler`.
 - **Shared parent domains**: name the cookie `__Host-exp_preview`.
-- **Request size**: the revalidate route reads the whole body; rely on your platform's body limit (Next.js and most
-  hosts limit route bodies) or use the client's `createWebhookReceiver` with `maxBodyBytes`.
+- **Request size**: the revalidate route reads at most `maxBodyBytes` (1 MiB) and answers `413` beyond, declared or
+  streamed; it verifies the signature over the raw bytes.
 - **Do not log full preview URLs**: they contain the token. It is short-lived, but a log outlives it.
 - **Rich text**: rendering `html` of a RichText field is rendering editors' HTML; use `@exponentialcms/richtext` or
   `@exponentialcms/react` for safe rendering.

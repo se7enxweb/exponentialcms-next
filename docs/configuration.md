@@ -15,6 +15,7 @@ export const POST = createRevalidateHandler({
   tagPrefix: '',                                                  // several sites in one app
   toleranceSeconds: 300,                                          // replay window
   rememberDeliveries: 1000,                                       // duplicate memory
+  maxBodyBytes: 1_048_576,                                        // largest body read (413 beyond)
   onEvent: (event, info) => console.log(info.name, event.objectId, info.tags),
 });
 ```
@@ -29,6 +30,7 @@ export const POST = createRevalidateHandler({
 | `onEvent` | `(event, info) => void \| Promise<void>` | none | Called for every verified new delivery after the tags were revalidated, with `info.name` (the SDK name: `content.published` ...), `info.tags` (prefixed) and `info.delivery` (the delivery id or null). |
 | `toleranceSeconds` | `number` | `300` | How far `X-Exponential-Timestamp` may be from now. |
 | `rememberDeliveries` | `number` | `1000` | Delivery ids remembered (in this process) to answer a repeat with `200 duplicate`. `0`: every delivery is processed. Negative values count as `0`. |
+| `maxBodyBytes` | `number` | `1048576` | The largest body read. A larger declared `Content-Length` is refused before reading, a larger streamed body as soon as it passes the limit: `413`. A positive integer, else `TypeError` when the handler is created. The signature is verified over these bytes exactly as received. |
 
 ```ts
 import { revalidateTag } from 'next/cache';
@@ -44,17 +46,35 @@ export const POST = createRevalidateHandler({ secret: process.env['BLOG_WEBHOOK_
 |---|---|---|---|
 | `client` | `Pick<ExponentialClient, 'request'>` | (required) | Checks the token with `preview(token:)`. A preview needs no sign-in; an anonymous client is enough. |
 | `draftMode` | `() => { enable(): void } \| Promise<{ enable(): void }>` | (required) | `draftMode` of `next/headers` (sync in Next.js 14, async in 15+). Called only after the token was accepted. |
-| `maxAgeSeconds` | `number` | `600` | `Max-Age` of the cookie; at least 1. The token's own expiry (set by `createPreviewToken`'s `ttl`) still applies. Pass a finite number: it is not validated further. |
-| `cookieName` | `string` | `exp_preview` | The cookie that keeps the token. Use the same name in `previewToken()`. Not validated: use letters, digits, `_` and `-`. |
+| `maxAgeSeconds` | `number` | `600` | `Max-Age` of the cookie, rounded down, at least 1. The token's own expiry (set by `createPreviewToken`'s `ttl`) still applies. A value that is not a finite number throws `TypeError` when the handler is created. |
+| `cookieName` | `string` | `exp_preview` | The cookie that keeps the token. Use the same name in `previewToken()` and `createPreviewExitHandler()`. Letters, digits, `_` and `-` only, else `TypeError`. |
 | `secure` | `boolean` | `true` when the request is `https:` | The `Secure` flag. Set `true` behind a proxy that ends TLS (the route then sees `http:`). |
+| `path` | `string` | `/` | The cookie's `Path`: an absolute path of letters, digits, `_ . / -`, else `TypeError`. Use `/` with a `__Host-` cookie name. |
 
-The cookie always has `Path=/`, `HttpOnly` and `SameSite=Lax`.
+The cookie always has `HttpOnly` and `SameSite=Lax`. The handler answers `GET` and `HEAD` only (`405` otherwise),
+`401` when the site refuses the token, `503` when the site cannot be asked; see [previews.md](previews.md).
 
 ```ts
 import { draftMode } from 'next/headers';
 import { createPreviewHandler } from '@exponentialcms/next';
 
 export const GET = createPreviewHandler({ client, draftMode, maxAgeSeconds: 1800, cookieName: '__Host-exp_preview', secure: true });
+```
+
+## `createPreviewExitHandler(options?)` (`PreviewExitOptions`)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `draftMode` | `() => { disable(): void } \| Promise<{ disable(): void }>` | none | `draftMode` of `next/headers`: switched off when the preview ends. Without it only the cookie is dropped. |
+| `cookieName` | `string` | `exp_preview` | as given to `createPreviewHandler`; validated the same way |
+| `path` | `string` | `/` | as given to `createPreviewHandler`; validated the same way |
+
+```ts
+// app/api/preview/exit/route.ts
+import { draftMode } from 'next/headers';
+import { createPreviewExitHandler } from '@exponentialcms/next';
+
+export const GET = createPreviewExitHandler({ draftMode, cookieName: '__Host-exp_preview' });
 ```
 
 ## `previewToken(cookies, cookieName?)`
@@ -64,7 +84,8 @@ export const GET = createPreviewHandler({ client, draftMode, maxAgeSeconds: 1800
 | `cookies` | `{ get(name): { value: string } \| undefined }` | (required) | `await cookies()` of `next/headers`, or anything with `get(name)` |
 | `cookieName` | `string` | `exp_preview` | as given to `createPreviewHandler` |
 
-Returns the token, or `null` when there is none or it has characters a token never has.
+Returns the token, or `null` when there is none, it is longer than 4096 characters, or it has characters a token
+never has.
 
 ## `tagsOf(result, options?)` (`TagOptions`)
 

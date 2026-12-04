@@ -40,9 +40,16 @@ const link = `https://www.example.com/api/preview?token=${encodeURIComponent(cre
 | Request | Answer | Draft mode |
 |---|---|---|
 | a token the site accepts | `307`, `Location: <to>`, `Set-Cookie: exp_preview=<token>; Path=/; HttpOnly; SameSite=Lax; Max-Age=600[; Secure]`, `Cache-Control: no-store` | switched on |
-| no `token`, or one with characters other than letters, digits, `_ . -` | `400 a preview token is needed` | unchanged |
+| no `token`, one with characters other than letters, digits, `_ . -`, or one longer than 4096 characters | `400 a preview token is needed` | unchanged |
 | a token the site answers with `preview: null` | `401 the preview token is not valid` | unchanged |
-| the site answers with an error, or cannot be reached | `401 the preview token is not valid or has expired` | unchanged |
+| the site refuses the token with a GraphQL error (expired, changed, secret key rotated) | `401 the preview token is not valid or has expired` | unchanged |
+| the site cannot be asked (network error, 5xx, rate limit, timeout) | `503 the site could not check the preview token, try again` | unchanged |
+| a method other than `GET` or `HEAD` | `405 GET only`, `Allow: GET, HEAD` | unchanged |
+
+Every answer, refusals included, carries `Cache-Control: no-store`. The options are checked when the handler is
+created: a `cookieName` with characters other than letters, digits, `_` and `-`, a `path` that is not an absolute
+path of letters, digits, `_ . / -`, or a `maxAgeSeconds` that is not a finite number throws a `TypeError`, so a
+misconfiguration fails at start-up, not on the first editor's click. `maxAgeSeconds` is rounded down, at least 1.
 
 `to` passes through `safeRedirectPath()`: only an absolute path of this site; anything else redirects to `/`.
 
@@ -77,25 +84,20 @@ export async function loadNews() {
 
 ## Leaving the preview
 
-The package has no exit handler for Next.js. A route of your own:
+`createPreviewExitHandler()` ends a preview: it switches draft mode off, drops the cookie (`Max-Age=0`) and
+redirects (307) to `?to=`, only a path of this site:
 
 ```ts
 // app/api/preview/exit/route.ts
 import { draftMode } from 'next/headers';
-import { PREVIEW_COOKIE, safeRedirectPath } from '@exponentialcms/next';
+import { createPreviewExitHandler } from '@exponentialcms/next';
 
-export async function GET(request: Request): Promise<Response> {
-  (await draftMode()).disable();
-  return new Response(null, {
-    status: 307,
-    headers: {
-      Location: safeRedirectPath(new URL(request.url).searchParams.get('to')),
-      'Set-Cookie': `${PREVIEW_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
-      'Cache-Control': 'no-store',
-    },
-  });
-}
+export const GET = createPreviewExitHandler({ draftMode });
 ```
+
+Pass the same `cookieName` and `path` as to `createPreviewHandler`, or the browser keeps the old cookie. A method
+other than `GET` or `HEAD` answers `405`; every answer is `no-store`. `draftMode` is optional: without it only the
+cookie is dropped.
 
 ## Security
 
@@ -111,17 +113,18 @@ export async function GET(request: Request): Promise<Response> {
 | a sibling subdomain planting a cookie | name it `__Host-exp_preview` (`cookieName` and `previewToken(cookies, '__Host-exp_preview')`); browsers then accept it only with `Secure`, `Path=/` and no `Domain` |
 | the token in the address | it is in the preview link by design (short-lived); keep `ttl` short, and do not log full request URLs of `/api/preview` |
 
-## Differences from the client's generic preview handler
+## Compared with the client's generic preview handler
 
 `@exponentialcms/client` has a framework-neutral `createPreviewHandler` for non-Next.js frameworks. This one adds
-draft mode and differs in small ways:
+draft mode and otherwise behaves the same:
 
 | | `@exponentialcms/next` | `@exponentialcms/client` |
 |---|---|---|
-| draft mode | switched on | (none) |
-| site unreachable | `401` | `503` |
-| other HTTP methods | handled like `GET` | `405` |
-| cookie `Path` | always `/` | `path` option |
-| invalid `cookieName` / `maxAgeSeconds` | not validated | `TypeError` |
-| token length | not limited | up to 4096 characters |
+| draft mode | switched on (off again by `createPreviewExitHandler`) | (none) |
+| site unreachable | `503` | `503` |
+| other HTTP methods | `405` | `405` |
+| cookie `Path` | `path` option | `path` option |
+| invalid `cookieName` / `path` / `maxAgeSeconds` | `TypeError` | `TypeError` |
+| token length | up to 4096 characters | up to 4096 characters |
+| exit handler | `createPreviewExitHandler()` | `createPreviewExitHandler()` |
 | `previewToken()` without a token | `null` | `undefined` (`previewTokenFromRequest`) |

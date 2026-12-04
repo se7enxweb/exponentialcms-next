@@ -31,6 +31,7 @@ Quick example, the first check: ask the site what happened to its deliveries.
 | `401` `stale_timestamp` | clock skew over 300 s | NTP on both sides |
 | `401` `missing` | a proxy strips `X-Exponential-*` headers | let them through |
 | `400` `no event` | the end point uses `Payload=query` | `Payload=event` |
+| `413` | a body over `maxBodyBytes` reached the route | it is not a webhook of the site, or `maxBodyBytes` is set too low |
 | `405` | the handler is exported as `GET`, or a redirect turned `POST` into `GET` | export `POST`; use the final URL (redirects are not followed by the site anyway) |
 | `404` | wrong path, or the route is not deployed | the URL must be the route's |
 | `500` | `revalidateTag` or `onEvent` threw | your logs; the site retries |
@@ -41,7 +42,10 @@ Quick example, the first check: ask the site what happened to its deliveries.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `400 a preview token is needed` | the token in the link is not URL-encoded, or missing | `encodeURIComponent(token)` when building the link |
-| `401` | expired (default `ttl` 3600 s), or the site's secret key rotated, or the app cannot reach the site | new token; check `EXPONENTIAL_URL` from the server |
+| `401` | expired (default `ttl` 3600 s), or the site's secret key rotated | a new token |
+| `503 the site could not check the preview token` | the app cannot reach the site (network, 5xx, rate limit, timeout) | check `EXPONENTIAL_URL` from the server; try again |
+| `405 GET only` | the link is opened with another method (a form, a prefetch with `POST`) | open the link with `GET` |
+| `TypeError` at start-up | an invalid `cookieName`, `path` or `maxAgeSeconds` | letters, digits, `_` and `-` for the name; an absolute path; a finite number |
 | redirected to `/` instead of the page | `to` is not an absolute path of this site | `to=/the/page` |
 | the published version shows | the page does not read `preview(token:)`, or draft mode is off | read the token only when `(await draftMode()).isEnabled` |
 | the cookie is not kept | the app runs behind a TLS proxy and the cookie has no `Secure`, or a browser refuses a `__Host-` cookie without `Secure` | `secure: true` |

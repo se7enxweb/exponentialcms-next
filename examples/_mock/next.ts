@@ -12,9 +12,18 @@ export function fakeRevalidateTag(): { revalidateTag: (tag: string) => void; rev
 }
 
 /** next/headers draftMode. */
-export function fakeDraftMode(): { draftMode: () => Promise<{ isEnabled: boolean; enable(): void }>; state: { isEnabled: boolean } } {
+export function fakeDraftMode(): { draftMode: () => Promise<{ isEnabled: boolean; enable(): void; disable(): void }>; state: { isEnabled: boolean } } {
   const state = { isEnabled: false };
-  return { draftMode: async () => ({ get isEnabled() { return state.isEnabled; }, enable: () => void (state.isEnabled = true) }), state };
+  return {
+    draftMode: async () => ({
+      get isEnabled() {
+        return state.isEnabled;
+      },
+      enable: () => void (state.isEnabled = true),
+      disable: () => void (state.isEnabled = false),
+    }),
+    state,
+  };
 }
 
 /** next/headers cookies(), from a Cookie header. */

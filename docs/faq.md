@@ -18,8 +18,8 @@ next to Pages Router pages; see [rendering-ssr-ssg-edge.md](rendering-ssr-ssg-ed
 **Which Next.js versions?** The App Router of Next.js 14 and later. `"use cache"`/`cacheTag()` where your version has
 them.
 
-**Why does a publish of one article rebuild the article's parent page?** The event revalidates `pl<parent>` and
-`l<parent>`: the parent page lists its children.
+**Why does a publish of one article rebuild the article's parent page?** The event revalidates `pl<parent>`,
+`l<parent>` and `p<parent>`: the parent page lists its children. It also revalidates `dq`, every search answer.
 
 **Why does a cache clear on the site rebuild everything?** It sends `clear`, which revalidates `ez-all`; every entry
 carries it.
@@ -34,7 +34,8 @@ next request.
 
 **Can editors share a preview link?** Yes, until the token expires. Anyone with the link sees that draft.
 
-**How do I leave a preview?** A small exit route of your own: [previews.md](previews.md#leaving-the-preview).
+**How do I leave a preview?** `export const GET = createPreviewExitHandler({ draftMode })` in
+`app/api/preview/exit/route.ts`: [previews.md](previews.md#leaving-the-preview).
 
 **Does it work on Vercel / Netlify / self-hosted?** Yes; nothing is platform-specific. The revalidate route must be
 reachable from the CMS.

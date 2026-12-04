@@ -26,7 +26,7 @@ editor publishes ──> Exponential's event journal ──> webhook (signed POS
 2. A cached function tags its entry with them: `cacheTag(...tagsOf(result))`.
 3. An editor publishes. Exponential writes the event to its journal; the cronjob part `graphqlwebhooks` (or a job
    queue worker, with `Delivery=queue`) POSTs it to the route, signed.
-4. The route verifies it and revalidates `c312`, `l868`, `pl556` and `l556`: every entry that showed the object, the
+4. The route verifies it and revalidates `c312`, `l868`, `pl556`, `l556`, `p556` and `dq`: every entry that showed the object, the
    location, or a list below its parent.
 5. A whole cache clear on the site sends `clear`; the route revalidates `ez-all`, which every entry carries.
 
@@ -57,9 +57,9 @@ Put the secret into `EXPONENTIAL_WEBHOOK_SECRET` of the deployment (server-only)
 | Step | On failure |
 |---|---|
 | 1. method is `POST` | `405 POST only` |
-| 2. read the body as text | |
-| 3. verify `X-Exponential-Signature` (HMAC-SHA-256 of `<timestamp>.<body>`) and `X-Exponential-Timestamp` (at most `toleranceSeconds` away) | `401` with `missing`, `stale_timestamp` or `bad_signature` |
-| 4. parse JSON | `400 not JSON` |
+| 2. read the body as bytes, at most `maxBodyBytes` (1 MiB) | `413 the body is larger than <n> bytes` |
+| 3. verify `X-Exponential-Signature` (HMAC-SHA-256 of `<timestamp>.<body>`, over the raw bytes) and `X-Exponential-Timestamp` (at most `toleranceSeconds` away) | `401` with `missing`, `stale_timestamp` or `bad_signature` |
+| 4. decode as UTF-8 (strict) and parse JSON | `400 not JSON` |
 | 5. find `data.contentEvent` with an `event` | `400 no event (Payload=event is needed)` |
 | 6. a delivery id (`X-Exponential-Delivery`) seen before | `200 duplicate` |
 | 7. compute the tags (below), prefix them | |
@@ -74,21 +74,23 @@ The signature is checked before anything is parsed, so an unsigned request costs
 
 | Kind | SDK name | Tags |
 |---|---|---|
-| `publish`, `update` | `content.published` | `c<objectId>`, `l<node>` for each node and the main node, `pl<parent>` and `l<parent>` for each parent |
+| `publish`, `update` | `content.published` | `c<objectId>`, `l<node>` for each node and the main node, `pl<parent>`, `l<parent>` and `p<parent>` for each parent, `p<node>` for every node of its paths when the event carries them, the server's own `purgeTags` when it sends them, and `dq` |
 | `hide` / `reveal` | `node.hidden` / `node.revealed` | as above |
 | `trash`, `delete` | `node.deleted` | as above |
 | `move` | `node.moved` | as above, with the old and the new parent |
 | `mutation` | `content.mutated` | as above, from the ids the event carries |
 | `clear` | `cache.cleared` | `ez-all` |
-| a package kind (`shop.order.paid`) | the kind itself | the ids it carries; `ez-all` when it carries none |
-| any event that names no ids | | `ez-all` |
+| a package kind (`shop.order.paid`) | the kind itself | the ids it carries (no `dq`); `ez-all` when it carries none |
+| a kernel kind without ids | | `dq` only |
 | `ping` | `webhook.ping` | none |
 
-Why `l<parent>` as well as `pl<parent>`: the parent's own page usually lists its children, and that page's entry was
-tagged `l<parent>` by its own answer.
+Why `l<parent>` and `p<parent>` as well as `pl<parent>`: the parent's own page usually lists its children (its
+entry was tagged `l<parent>` by its own answer), and lists deeper than the children name the ancestor they list below
+(`p<node>`). Every kind that changes content also revalidates `dq`, so entries that show search answers are
+refreshed too. The rule is the client's `tagsForEvent()`; this route uses whichever client the application installs.
 
-**What is not caught.** An entry that shows content through a search (`dq`) or a relation the event does not name.
-Tag such entries `dq` yourself and revalidate `dq` in `onEvent`, or give them a time-based lifetime too.
+**What is not caught.** An entry that shows content through a relation the event does not name: give it a time-based
+lifetime too.
 
 ```ts
 import { revalidateTag } from 'next/cache';
@@ -132,11 +134,18 @@ Without prefixes, `c58` of one site would revalidate `c58` of the other.
 
 ## Limits of this route
 
-- It reads the whole body as text, with no size limit of its own; your platform's request size limit applies.
-  `@exponentialcms/client`'s `createWebhookReceiver` has a `maxBodyBytes` limit if you need one.
-- It verifies over the body decoded as UTF-8 text. Exponential sends UTF-8 JSON, so this matches; a proxy that
-  re-encodes bodies would break signatures.
 - It does not log. Use `onEvent` for an audit trail.
+- Duplicate deliveries are remembered per process (`rememberDeliveries`); several instances may each handle a
+  retried delivery once, which is harmless for revalidation.
+
+## Body size and the signature
+
+The route reads at most `maxBodyBytes` (1 MiB by default): a larger declared `Content-Length` is refused before
+anything is read, and a body without one (chunked, or with a `Content-Length` that lies) is cancelled as soon as it
+passes the limit. Both answer `413`. The signature is then verified over the bytes exactly as they arrived, never over
+decoded text, so a byte-order mark or an invalid byte cannot make a forged body pass or a genuine one fail. Bytes that
+are not valid UTF-8 answer `400 not JSON`. A proxy that re-encodes bodies still breaks signatures: let it pass the
+route's body through unchanged.
 
 ## Checking it works
 

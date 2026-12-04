@@ -16,7 +16,7 @@ npm run lint && npm run typecheck && npm test && npm run build && npm run docs:c
 src/
   index.ts       the public API
   revalidate.ts  createRevalidateHandler, createRevalidator: verify, de-duplicate, tags, revalidateTag
-  preview.ts     createPreviewHandler, previewToken, safeRedirectPath, PREVIEW_COOKIE
+  preview.ts     createPreviewHandler, createPreviewExitHandler, previewToken, safeRedirectPath, PREVIEW_COOKIE
   tags.ts        tagsOf, nextFetch, MAX_TAGS
 test/            node:test unit tests with fake Next.js functions
 examples/        runnable examples; _mock/site.ts (mock site), _mock/next.ts (Next.js stand-ins)

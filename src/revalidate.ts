@@ -7,7 +7,7 @@
  *   export const POST = createRevalidateHandler({ secret: process.env.EXPONENTIAL_WEBHOOK_SECRET!, revalidateTag });
  */
 
-import { sdkEventName, tagsForEvent, verifyWebhook, type ContentEvent, type WebhookPayload } from '@exponentialcms/client';
+import { BodyTooLargeError, readBodyLimited, sdkEventName, tagsForEvent, verifyWebhook, type ContentEvent, type WebhookPayload } from '@exponentialcms/client';
 
 /**
  * Options of {@link createRevalidateHandler} and {@link createRevalidator}.
@@ -23,6 +23,7 @@ import { sdkEventName, tagsForEvent, verifyWebhook, type ContentEvent, type Webh
  *   tagPrefix: '',
  *   toleranceSeconds: 300,
  *   rememberDeliveries: 1000,
+ *   maxBodyBytes: 1_048_576,
  *   onEvent: (event, info) => console.log(info.name, event.objectId, info.tags),
  * };
  * ```
@@ -40,11 +41,16 @@ export interface RevalidateOptions {
   toleranceSeconds?: number;
   /** Deliveries remembered to drop a repeated one (default 1000; 0: none). Delivery is at least once. */
   rememberDeliveries?: number;
+  /**
+   * The largest body read, in bytes (default 1 048 576): a larger declared or streamed body answers `413` before it is
+   * verified. A positive integer, else a TypeError when the handler is created.
+   */
+  maxBodyBytes?: number;
 }
 
 /**
  * What the revalidate route decided: `204` (revalidated, with the tags and the SDK event name), `200` (a delivery
- * already handled), or `400`, `401`, `405` with a reason. {@link createRevalidator} returns it.
+ * already handled), or `400`, `401`, `405`, `413` with a reason. {@link createRevalidator} returns it.
  *
  * @example
  * ```ts
@@ -60,17 +66,18 @@ export interface RevalidateOptions {
 export type RevalidateOutcome =
   | { status: 204; tags: string[]; name: string }
   | { status: 200; duplicate: true }
-  | { status: 400 | 401 | 405; reason: string };
+  | { status: 400 | 401 | 405 | 413; reason: string };
 
 /**
  * The route handler that receives Exponential's webhooks and revalidates the Next.js cache: export it as `POST` of
  * an App Router route. It answers `204` once the tags are revalidated, `200 duplicate` for a delivery it has
- * handled, `401` with the reason for a bad signature or an old timestamp, `400` for a body that is not an event, and
- * `405` for anything but `POST`. A failure of `revalidateTag` or `onEvent` is thrown (Next.js answers 500) and
+ * handled, `401` with the reason for a bad signature or an old timestamp, `400` for a body that is not an event (or
+ * not UTF-8), `413` for a body larger than `maxBodyBytes`, and `405` for anything but `POST`. The signature is
+ * verified over the bytes exactly as received, never over decoded text. A failure of `revalidateTag` or `onEvent` is thrown (Next.js answers 500) and
  * Exponential retries the delivery.
  *
  * @param options - See {@link RevalidateOptions}.
- * @throws TypeError when the secret is empty.
+ * @throws TypeError when the secret is empty or `maxBodyBytes` is not a positive integer.
  *
  * @example
  * ```ts
@@ -103,7 +110,7 @@ export function createRevalidateHandler(options: RevalidateOptions): (request: R
  * logging, or a route that answers in its own way.
  *
  * @param options - See {@link RevalidateOptions}.
- * @throws TypeError when the secret is empty.
+ * @throws TypeError when the secret is empty or `maxBodyBytes` is not a positive integer.
  *
  * @example
  * ```ts
@@ -124,13 +131,27 @@ export function createRevalidator(options: RevalidateOptions): (request: Request
     throw new TypeError('createRevalidateHandler needs the signing secret of the end point');
   }
   const remember = Math.max(0, options.rememberDeliveries ?? 1000);
+  const maxBody = options.maxBodyBytes ?? 1_048_576;
+  if (!Number.isInteger(maxBody) || maxBody < 1) {
+    throw new TypeError('maxBodyBytes is a positive integer');
+  }
   const seen = new Set<string>();
   const prefix = options.tagPrefix ?? '';
   return async (request) => {
     if (request.method !== 'POST') {
       return { status: 405, reason: 'POST only' };
     }
-    const body = await request.text();
+    // the signature covers the bytes as sent: verify over them, not over decoded text (a BOM or an invalid byte
+    // would change it), and never read more than maxBodyBytes of a body a stranger sends
+    let body: Uint8Array;
+    try {
+      body = await readBodyLimited(request, maxBody);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return { status: 413, reason: error.message };
+      }
+      throw error;
+    }
     const check = await verifyWebhook({
       secret: options.secret,
       timestamp: request.headers.get('X-Exponential-Timestamp'),
@@ -143,7 +164,7 @@ export function createRevalidator(options: RevalidateOptions): (request: Request
     }
     let payload: WebhookPayload;
     try {
-      payload = JSON.parse(body) as WebhookPayload;
+      payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) as WebhookPayload;
     } catch {
       return { status: 400, reason: 'not JSON' };
     }

@@ -15,13 +15,13 @@ const published = { id: 'e1', event: 'publish', time: '2026-10-30T09:15:02Z', ob
 const first = await POST(await webhookRequest(secret, published, 'd1'));
 show(first.status, revalidated);
 assert.equal(first.status, 204);
-assert.deepEqual(revalidated, ['c312', 'l868', 'pl556', 'l556']);
+assert.deepEqual(revalidated, ['c312', 'l868', 'pl556', 'l556', 'p556', 'dq']);
 
 // the same delivery again (Exponential retried): 200, nothing revalidated
 const again = await POST(await webhookRequest(secret, published, 'd1'));
 assert.equal(again.status, 200);
 assert.equal(await again.text(), 'duplicate');
-assert.equal(revalidated.length, 4);
+assert.equal(revalidated.length, 6);
 
 // refusals
 const forged = await POST(await webhookRequest('another-secret', published, 'd2'));
