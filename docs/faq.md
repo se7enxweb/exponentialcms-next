@@ -39,4 +39,4 @@ next request.
 **Does it work on Vercel / Netlify / self-hosted?** Yes; nothing is platform-specific. The revalidate route must be
 reachable from the CMS.
 
-**Is it free?** GNU GPL v2.0 or later.
+**Is it free?** GNU GPL v2.0 or later, GNU LGPL v2.1 or later, or MIT, at your choice (see [LICENSE](../LICENSE)).
