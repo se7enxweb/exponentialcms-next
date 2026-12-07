@@ -137,7 +137,7 @@ for (const exported of checker.getExportsOfModule(moduleSymbol)) {
   if (!doc) problems.push(`${name} (${file}): no TSDoc summary`);
   if (examples.length === 0) problems.push(`${name} (${file}): no @example`);
   for (const example of examples) {
-    if (!/```(ts|typescript)\b/.test(example)) problems.push(`${name} (${file}): an @example without a \`\`\`ts block`);
+    if (!/```(tsx?|typescript)\b/.test(example)) problems.push(`${name} (${file}): an @example without a \`\`\`ts or \`\`\`tsx block`);
     // an unquoted @word inside an example starts a new tag and cuts the example: its fence is then never closed
     if (((example.match(/```/g) ?? []).length) % 2 !== 0) problems.push(`${name} (${file}): an @example whose code fence is not closed (an unquoted @ in it starts a new TSDoc tag)`);
   }
