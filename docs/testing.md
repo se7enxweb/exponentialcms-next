@@ -23,7 +23,7 @@ test('a publish revalidates the object, its node and its parent', async () => {
     headers: { 'X-Exponential-Timestamp': timestamp, 'X-Exponential-Signature': await signWebhook('test-secret', timestamp, body) },
   }));
   assert.equal(response.status, 204);
-  assert.deepEqual(revalidated, ['c7', 'l9', 'pl2', 'l2']);
+  assert.deepEqual(revalidated, ['c7', 'l9', 'pl2', 'l2', 'p2', 'dq']);
 });
 ```
 
