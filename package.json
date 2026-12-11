@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/next",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Next.js App Router integration for the Exponential CMS: a webhook route that revalidates by cache tags, cache tags for cached functions, draft previews with preview tokens, and the rich text and image components of @exponentialcms/react with a next/image loader for image aliases.",
   "keywords": [
     "exponential",
