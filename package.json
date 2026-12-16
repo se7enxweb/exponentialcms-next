@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/next",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Next.js App Router integration for the Exponential CMS: a webhook route that revalidates by cache tags, cache tags for cached functions, draft previews with preview tokens, and the rich text and image components of @exponentialcms/react with a next/image loader for image aliases.",
   "keywords": [
     "exponential",
@@ -62,9 +62,9 @@
     "examples": "node scripts/clean.mjs build-examples && tsc -p tsconfig.examples.json && node scripts/run-examples.mjs"
   },
   "peerDependencies": {
-    "@exponentialcms/client": "^1.0.0",
-    "@exponentialcms/react": "^1.0.0",
-    "@exponentialcms/richtext": "^1.0.0",
+    "@exponentialcms/client": "^1.0.2",
+    "@exponentialcms/react": "^1.0.2",
+    "@exponentialcms/richtext": "^1.0.2",
     "react": ">=18"
   },
   "publishConfig": {
@@ -73,9 +73,9 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#378605dfd8cb63299cffa4bc430923178e505ab4",
-    "@exponentialcms/react": "github:se7enxweb/exponentialcms-react#ba9c6416937a7ebb1c737cdadea4321b0de970b5",
-    "@exponentialcms/richtext": "github:se7enxweb/exponentialcms-richtext#10cb2feb523a252e0666d1fd82e637ea562b1312",
+    "@exponentialcms/client": "^1.0.2",
+    "@exponentialcms/react": "^1.0.2",
+    "@exponentialcms/richtext": "^1.0.2",
     "@types/node": "20.19.43",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
